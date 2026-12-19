@@ -616,6 +616,15 @@ class MonitorStore:
                 "tags": r["tags"],
                 "is_active": bool(r["is_active"]),
             }
+        # Avoid noisy git commits when no product field actually changed
+        if state_path.exists():
+            try:
+                old_payload = json.loads(state_path.read_text(encoding="utf-8"))
+                if isinstance(old_payload, dict) and old_payload.get("products") == products_map:
+                    return state_path
+            except Exception:
+                pass
+
         payload = {
             "updated_at": now_str(),
             "count": len(products_map),
