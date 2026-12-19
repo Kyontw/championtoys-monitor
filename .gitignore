@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+config.json
+data/monitor.db
+data/monitor.db-wal
+data/monitor.db-shm
+data/*.csv
+!data/state.json
