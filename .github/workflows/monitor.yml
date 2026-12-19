@@ -1,0 +1,84 @@
+name: ChampionToys Special Monitor
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "執行模式（page1=只掃第1頁、full=掃全6頁、test-notify=測試Discord與LINE推播）"
+        required: true
+        default: "page1"
+        type: choice
+        options:
+          - page1
+          - full
+          - test-notify
+
+permissions:
+  contents: write
+
+concurrency:
+  group: championtoys-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Taipei
+      ENABLE_WINDOWS_TOAST: "false"
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+      NOTIFY_ON_RESTOCK: ${{ vars.NOTIFY_ON_RESTOCK || 'true' }}
+      NOTIFY_ON_NEW_ITEM: ${{ vars.NOTIFY_ON_NEW_ITEM || 'false' }}
+      NOTIFY_ON_PRICE_CHANGE: ${{ vars.NOTIFY_ON_PRICE_CHANGE || 'false' }}
+      KEYWORD_FILTERS: ${{ vars.KEYWORD_FILTERS || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run test notification
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'test-notify' }}
+        run: python monitor.py --test-notify
+
+      - name: Run scheduled or manual scan
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'test-notify' }}
+        run: |
+          MODE="${{ inputs.mode }}"
+          if [ -z "$MODE" ]; then
+            MINUTE=$(date +%M)
+            if [ "$MINUTE" -lt 10 ]; then
+              MODE="full"
+            else
+              MODE="page1"
+            fi
+          fi
+          echo "Running scan mode: $MODE"
+          if [ "$MODE" = "full" ]; then
+            python monitor.py --once --full --state-json data/state.json
+          else
+            python monitor.py --once --page1 --state-json data/state.json
+          fi
+
+      - name: Persist updated state snapshot
+        if: ${{ success() && (github.event_name != 'workflow_dispatch' || inputs.mode != 'test-notify') }}
+        run: |
+          if [ -f data/state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update monitor state [skip ci]"
+              git push
+            else
+              echo "No state changes to commit."
+            fi
+          fi
