@@ -1,0 +1,19 @@
+{
+  "category_url": "https://championtoys142000.bvshop.tw/category/%E6%B4%BB%E5%8B%95%E7%89%B9%E5%83%B9%E5%95%86%E5%93%81",
+  "page1_interval_minutes": 7,
+  "full_scan_interval_minutes": 60,
+  "page_delay_seconds_min": 2.0,
+  "page_delay_seconds_max": 4.0,
+  "request_timeout_seconds": 20,
+  "notify_on_restock": true,
+  "notify_on_new_item": false,
+  "notify_on_price_change": false,
+  "notify_on_sold_out": false,
+  "keyword_filters": [],
+  "enable_windows_toast": true,
+  "discord_webhook_url": "",
+  "line_channel_access_token": "",
+  "line_user_id": "",
+  "web_host": "127.0.0.1",
+  "web_port": 8765
+}
