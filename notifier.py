@@ -11,6 +11,7 @@ import base64
 import json
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -109,13 +110,13 @@ def send_discord_webhook(
         return False, str(exc)
 
 
-def send_line_message(
+def send_line_messages(
     channel_access_token: str,
     user_id: str,
-    text: str,
+    texts: list[str],
 ) -> tuple[bool, str]:
     """
-    Send a text message via official LINE Messaging API.
+    Send 1 to 5 text message bubbles in a SINGLE official LINE Messaging API call.
     If user_id is provided, sends a Push message to that user/group.
     If user_id is empty, sends a Broadcast to all followers of the bot.
     """
@@ -124,17 +125,21 @@ def send_line_message(
     if not token:
         return False, "未設定 LINE Channel Access Token"
 
-    msg_body = text[:4900]
+    cleaned = [t[:4900] for t in texts if t and t.strip()][:5]
+    if not cleaned:
+        return False, "空訊息"
+
+    messages = [{"type": "text", "text": t} for t in cleaned]
     if uid:
         endpoint = "https://api.line.me/v2/bot/message/push"
         payload_obj: dict[str, Any] = {
             "to": uid,
-            "messages": [{"type": "text", "text": msg_body}],
+            "messages": messages,
         }
     else:
         endpoint = "https://api.line.me/v2/bot/message/broadcast"
         payload_obj = {
-            "messages": [{"type": "text", "text": msg_body}],
+            "messages": messages,
         }
 
     try:
@@ -156,6 +161,14 @@ def send_line_message(
         return False, f"HTTP {exc.code}: {detail}"
     except Exception as exc:
         return False, str(exc)
+
+
+def send_line_message(
+    channel_access_token: str,
+    user_id: str,
+    text: str,
+) -> tuple[bool, str]:
+    return send_line_messages(channel_access_token, user_id, [text])
 
 
 def _short_title(title: str) -> str:
@@ -208,7 +221,7 @@ def _build_discord_embeds(matched: list[dict[str, Any]]) -> list[dict[str, Any]]
         "SOLD_OUT": "🔴 商品轉為補貨中",
     }
     embeds: list[dict[str, Any]] = []
-    for ev in matched[:10]:
+    for ev in matched:
         etype = ev.get("event_type", "")
         price_str = f"NT${ev['price']:,}" if ev.get("price") is not None else "未知"
         if ev.get("orig_price"):
@@ -233,25 +246,39 @@ def _build_discord_embeds(matched: list[dict[str, Any]]) -> list[dict[str, Any]]
     return embeds
 
 
-def _build_line_text(matched: list[dict[str, Any]]) -> str:
+def _build_line_texts(matched: list[dict[str, Any]], max_chars: int = 4600) -> list[str]:
+    """Pack ALL matched events into 1..N LINE text bubbles (<=4600 chars each, no 12-item cap)."""
     label_map = {
         "RESTOCK": "🟢 補貨開賣",
         "NEW_ITEM": "🆕 新上架",
         "PRICE_CHANGE": "💲 變價",
         "SOLD_OUT": "🔴 補貨中",
     }
-    header = f"【冠軍玩具特價通知】共 {len(matched)} 筆異動"
-    blocks = [header]
-    for ev in matched[:12]:
+    entries: list[str] = []
+    for idx, ev in enumerate(matched, start=1):
         tag = label_map.get(ev.get("event_type", ""), "🔔 異動")
         price_txt = f"NT${ev['price']:,}" if ev.get("price") is not None else "價格未知"
         if ev.get("event_type") == "PRICE_CHANGE":
             price_txt = f"{ev.get('old_value')} → {ev.get('new_value')} 元"
         title = _short_title(str(ev.get("title") or ""))
-        blocks.append(f"\n{tag}｜{price_txt}\n{title}\n{ev.get('url', '')}")
-    if len(matched) > 12:
-        blocks.append(f"\n…另有 {len(matched) - 12} 筆異動，請查看儀表板或官網。")
-    return "\n".join(blocks)
+        entries.append(f"\n{idx}. {tag}｜{price_txt}\n{title}\n{ev.get('url', '')}")
+
+    header = f"【冠軍玩具特價通知】共 {len(matched)} 筆異動"
+    chunks: list[str] = []
+    current = header
+    for entry in entries:
+        if len(current) + len(entry) > max_chars and current != header:
+            chunks.append(current)
+            current = f"【冠軍玩具特價通知（續）】{entry}"
+        else:
+            current += entry
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _build_line_text(matched: list[dict[str, Any]]) -> str:
+    return "\n".join(_build_line_texts(matched))
 
 
 def notify_events(events: list[dict[str, Any]], cfg: dict[str, Any]) -> list[int]:
@@ -292,25 +319,39 @@ def notify_events(events: list[dict[str, Any]], cfg: dict[str, Any]) -> list[int
             ok, _ = send_windows_toast(head, preview, matched[0].get("url", ""))
             any_sent = any_sent or ok
 
-    # 2. Discord Webhook (rich Embeds, chunked by 10)
+    # 2. Discord Webhook (rich Embeds, automatically chunked in batches of 10 so ALL items display)
     webhook_url = str(cfg.get("discord_webhook_url") or "").strip()
     if webhook_url:
-        extra_note = f"（共 {len(matched)} 筆異動，顯示前 10 筆）" if len(matched) > 10 else ""
-        embeds = _build_discord_embeds(matched)
-        ok, detail = send_discord_webhook(webhook_url, content=extra_note, embeds=embeds)
-        if not ok:
-            print(f"[notifier] Discord 推播失敗：{detail}", flush=True)
-        any_sent = any_sent or ok
+        all_embeds = _build_discord_embeds(matched)
+        total_batches = (len(all_embeds) + 9) // 10
+        for batch_idx in range(total_batches):
+            start = batch_idx * 10
+            end = min(start + 10, len(all_embeds))
+            batch = all_embeds[start:end]
+            content_hdr = (
+                f"📢 共 **{len(all_embeds)}** 筆異動（第 {start + 1}～{end} 筆）"
+                if total_batches > 1
+                else ""
+            )
+            ok, detail = send_discord_webhook(webhook_url, content=content_hdr, embeds=batch)
+            if not ok:
+                print(f"[notifier] Discord 推播第 {batch_idx + 1}/{total_batches} 批失敗：{detail}", flush=True)
+            any_sent = any_sent or ok
+            if batch_idx + 1 < total_batches:
+                time.sleep(0.8)
 
-    # 3. LINE Messaging API (single batched message to preserve 200/month free quota)
+    # 3. LINE Messaging API (packs ALL items into up to 5 bubbles per Push call to show everything cleanly)
     line_token = str(cfg.get("line_channel_access_token") or "").strip()
     line_uid = str(cfg.get("line_user_id") or "").strip()
     if line_token:
-        line_text = _build_line_text(matched)
-        ok, detail = send_line_message(line_token, line_uid, line_text)
-        if not ok:
-            print(f"[notifier] LINE 推播失敗：{detail}", flush=True)
-        any_sent = any_sent or ok
+        line_chunks = _build_line_texts(matched)
+        for i in range(0, len(line_chunks), 5):
+            ok, detail = send_line_messages(line_token, line_uid, line_chunks[i : i + 5])
+            if not ok:
+                print(f"[notifier] LINE 推播失敗：{detail}", flush=True)
+            any_sent = any_sent or ok
+            if i + 5 < len(line_chunks):
+                time.sleep(0.5)
 
     if not any_sent:
         return []
