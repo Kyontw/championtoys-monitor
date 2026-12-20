@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20 20:19:42",
+  "updated_at": "2026-12-20 21:11:16",
   "count": 231,
   "products": {
     "22217792574840": {
@@ -3561,9 +3561,9 @@
       "url": "https://championtoys142000.bvshop.tw/item/26026b2522a20e21a",
       "page": 2,
       "page_order": 3,
-      "in_stock": true,
-      "quantity": 9999,
-      "status_text": "立即選購",
+      "in_stock": false,
+      "quantity": 0,
+      "status_text": "補貨中",
       "price": 2400,
       "orig_price": null,
       "hide_price": true,
@@ -3675,9 +3675,9 @@
       "url": "https://championtoys142000.bvshop.tw/item/26026b2522a23573b",
       "page": 1,
       "page_order": 33,
-      "in_stock": true,
-      "quantity": 9999,
-      "status_text": "立即選購",
+      "in_stock": false,
+      "quantity": 0,
+      "status_text": "補貨中",
       "price": 800,
       "orig_price": null,
       "hide_price": true,
