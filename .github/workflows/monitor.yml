@@ -2,11 +2,11 @@ name: ChampionToys Special Monitor
 
 on:
   schedule:
-    # 智慧時段排程（UTC 時區；總用量約 1,580 分鐘/月，完整落在 GitHub 私有 Repo 免費 2,000 分鐘額度內）
-    # 台灣 15:00~23:59（店家熱門建檔與開賣時段）：每 15 分鐘掃一次（整點掃全 6 頁，其餘掃第 1 頁）
-    - cron: "*/15 7-15 * * *"
-    # 台灣 00:00~14:59（離峰時段）：每小時掃描全部 6 頁
-    - cron: "0 0-6,16-23 * * *"
+    # 智慧時段排程（UTC 時區，刻意避開整點 :00 擁擠尖峰；總用量約 1,580 分鐘/月，在免費 2,000 分鐘額度內）
+    # 台灣 15:00~23:59（熱門上貨時段）：每 15 分鐘（:03 掃全 6 頁，:18/:33/:48 掃第 1 頁）
+    - cron: "3,18,33,48 7-15 * * *"
+    # 台灣 00:00~14:59（離峰時段）：每小時 :17 掃描全部 6 頁
+    - cron: "17 0-6,16-23 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -59,7 +59,7 @@ jobs:
           MODE="${{ inputs.mode }}"
           if [ -z "$MODE" ]; then
             MINUTE=$(date +%M)
-            if [ "${{ github.event.schedule }}" = "0 0-6,16-23 * * *" ] || [ "$MINUTE" -lt 15 ]; then
+            if [ "${{ github.event.schedule }}" = "17 0-6,16-23 * * *" ] || [ "$MINUTE" -lt 15 ]; then
               MODE="full"
             else
               MODE="page1"
