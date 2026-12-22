@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22 08:23:45",
+  "updated_at": "2026-12-23 06:56:39",
   "count": 235,
   "products": {
     "22217792574840": {
@@ -350,9 +350,9 @@
       "url": "https://championtoys142000.bvshop.tw/item/26026a3931117689d",
       "page": 6,
       "page_order": 31,
-      "in_stock": true,
-      "quantity": 9999,
-      "status_text": "立即選購",
+      "in_stock": false,
+      "quantity": 0,
+      "status_text": "補貨中",
       "price": 1999,
       "orig_price": null,
       "hide_price": false,
@@ -2949,7 +2949,7 @@
     },
     "26026b25229a19862": {
       "prod_id": 957906,
-      "title": "【官網限定特價活動】不可合併 FREEing 放置少女 楊貴妃: 籠之鳥 1/7",
+      "title": "【官網限定特價活動】不可合併 FREEing 放置少女 楊貴妃: 籠之鳥 1/4",
       "url": "https://championtoys142000.bvshop.tw/item/26026b25229a19862",
       "page": 3,
       "page_order": 3,
