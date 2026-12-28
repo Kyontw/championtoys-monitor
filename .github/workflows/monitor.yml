@@ -56,7 +56,7 @@ jobs:
           MODE="${{ inputs.mode }}"
           if [ -z "$MODE" ] || [ "$MODE" = "auto" ]; then
             MINUTE=$(date +%M)
-            if [ "$MINUTE" -lt 10 ]; then
+            if [ "$MINUTE" -lt 5 ]; then
               MODE="full"
             else
               MODE="page1"
